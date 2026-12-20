@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="es" data-lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bytecode Labs</title>
+<meta name="description" content="Bytecode Labs — laboratorio de seguridad ofensiva e investigación de bajo nivel en Lima, Perú.">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;500;700;900&family=Exo+2:ital,wght@0,200;0,300;0,400;1,200&display=swap" rel="stylesheet">
+<style>
+:root{--cyan:#00e5ff;--amber:#f5a623;--bg:#040810;--bg2:#070d1a;--bg3:#0a1220;--text:#a0c8d8;--dim:#5a7a8a;--border:rgba(0,229,255,0.12);--border2:rgba(0,229,255,0.25);--glow:0 0 20px rgba(0,229,255,0.4),0 0 60px rgba(0,229,255,0.15);--glow-a:0 0 20px rgba(245,166,35,0.4),0 0 60px rgba(245,166,35,0.15);--mono:'Share Tech Mono',monospace;--head:'Orbitron',monospace;--body:'Exo 2',sans-serif;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-weight:300;overflow-x:clip}
+@media(pointer:fine){body.cur-on{cursor:none}body.cur-on a,body.cur-on button{cursor:none}}
+#cur,#cur-r{display:none}
+@media(pointer:fine){#cur,#cur-r{display:block}}
+#cur{position:fixed;width:6px;height:6px;background:var(--cyan);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);box-shadow:var(--glow);left:-20px;top:-20px}
+#cur-r{position:fixed;width:28px;height:28px;border:1px solid rgba(0,229,255,.5);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:width .2s,height .2s;left:-40px;top:-40px}
+#cur-r.big{width:44px;height:44px}
+.pcb-bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.pcb-bg svg{width:100%;height:100%;opacity:.18}
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,.07) 3px,rgba(0,0,0,.07) 4px);pointer-events:none;z-index:1}
+
+.lang-switch{display:flex;border:1px solid var(--border2);overflow:hidden;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}
+.lang-btn{font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;padding:.45rem .8rem;min-height:36px;background:transparent;color:var(--dim);border:none;cursor:pointer;transition:all .2s}
+.lang-btn.active{color:var(--bg);background:var(--cyan)}
+.lang-btn:not(.active):hover{color:var(--cyan)}
+.lang-btn:focus-visible,a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+nav{position:fixed;top:0;left:0;right:0;z-index:200;padding:.85rem 3rem;display:flex;align-items:center;justify-content:space-between;background:rgba(4,8,16,.92);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);gap:1rem}
+.nav-logo{display:flex;align-items:center;gap:.7rem;text-decoration:none;flex-shrink:0}
+.nav-logo svg{width:34px;height:34px;filter:drop-shadow(0 0 8px var(--cyan))}
+.nav-logo-text{font-family:var(--head);font-size:.72rem;font-weight:700;color:var(--cyan);letter-spacing:.15em;line-height:1.3;text-shadow:var(--glow)}
+.nav-logo-text span{color:var(--amber)}
+.nav-links{display:flex;gap:1.8rem;list-style:none;flex:1;justify-content:center}
+.nav-links a{font-family:var(--mono);font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);text-decoration:none;transition:color .2s}
+.nav-links a:hover{color:var(--cyan);text-shadow:var(--glow)}
+.nav-right{display:flex;align-items:center;gap:1rem;flex-shrink:0}
+.nav-cta{font-family:var(--mono);font-size:.66rem;letter-spacing:.08em;color:var(--amber);border:1px solid var(--amber);padding:.45rem .9rem;text-decoration:none;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%);transition:all .2s;white-space:nowrap}
+.nav-cta:hover{background:rgba(245,166,35,.1);box-shadow:var(--glow-a)}
+
+.hero{min-height:100vh;position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8rem 2rem 5rem;text-align:center;overflow:hidden}
+.hud-tl,.hud-tr,.hud-bl,.hud-br{position:absolute;width:38px;height:38px;pointer-events:none}
+.hud-tl{top:5rem;left:2rem;border-top:2px solid var(--cyan);border-left:2px solid var(--cyan);box-shadow:-4px -4px 12px rgba(0,229,255,.3)}
+.hud-tr{top:5rem;right:2rem;border-top:2px solid var(--cyan);border-right:2px solid var(--cyan);box-shadow:4px -4px 12px rgba(0,229,255,.3)}
+.hud-bl{bottom:2rem;left:2rem;border-bottom:2px solid var(--amber);border-left:2px solid var(--amber);box-shadow:-4px 4px 12px rgba(245,166,35,.3)}
+.hud-br{bottom:2rem;right:2rem;border-bottom:2px solid var(--amber);border-right:2px solid var(--amber);box-shadow:4px 4px 12px rgba(245,166,35,.3)}
+.hud-data{position:absolute;font-family:var(--mono);font-size:.55rem;color:rgba(0,229,255,.25);letter-spacing:.07em;line-height:1.9;pointer-events:none}
+.hud-data.left{left:1rem;top:50%;transform:translateY(-50%);text-align:left}
+.hud-data.right{right:1rem;top:50%;transform:translateY(-50%);text-align:right}
+.hero-badge{font-family:var(--mono);font-size:.66rem;color:var(--amber);letter-spacing:.22em;text-transform:uppercase;margin-bottom:1.6rem;opacity:0;animation:fadeUp .8s .2s forwards;border:1px solid rgba(245,166,35,.3);padding:.28rem .9rem;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+.hero-logo{width:clamp(120px,16vw,190px);height:auto;margin-bottom:1.4rem;opacity:0;animation:fadeUp .8s .3s forwards,floatY 4s 2s infinite ease-in-out;filter:drop-shadow(0 0 28px rgba(0,229,255,.6)) drop-shadow(0 0 55px rgba(245,166,35,.3))}
+.hero-title{font-family:var(--head);font-weight:900;font-size:clamp(2.5rem,8vw,7rem);line-height:.95;color:#fff;margin-bottom:.8rem;opacity:0;animation:fadeUp .8s .5s forwards}
+.hero-title .c{color:var(--cyan);text-shadow:var(--glow)}
+.hero-sub{font-family:var(--mono);font-size:.72rem;letter-spacing:.2em;color:var(--dim);margin-bottom:1.2rem;opacity:0;animation:fadeUp .8s .7s forwards}
+.hero-tagline{font-size:clamp(1rem,2.5vw,1.2rem);font-weight:200;font-style:italic;color:var(--text);margin-bottom:2.6rem;opacity:0;animation:fadeUp .8s .9s forwards}
+.hero-tagline strong{color:var(--cyan);font-weight:400;font-style:normal}
+.hero-tagline small{font-size:.85em;color:var(--dim)}
+.hero-btns{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;opacity:0;animation:fadeUp .8s 1.1s forwards}
+.btn-p,.btn-s{font-family:var(--mono);font-size:.74rem;letter-spacing:.1em;padding:.8rem 1.8rem;text-decoration:none;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);transition:all .2s;display:inline-block}
+.btn-p{color:var(--bg);background:var(--cyan);box-shadow:var(--glow)}
+.btn-p:hover{background:#fff}
+.btn-s{color:var(--amber);border:1px solid var(--amber)}
+.btn-s:hover{background:rgba(245,166,35,.1);box-shadow:var(--glow-a)}
+.scroll-hint{position:absolute;bottom:1.8rem;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.4rem;font-family:var(--mono);font-size:.58rem;color:var(--dim);letter-spacing:.2em;opacity:0;animation:fadeIn 1s 1.8s forwards}
+.scroll-bar{width:1px;height:36px;background:linear-gradient(to bottom,var(--cyan),transparent);animation:pulse 2s infinite}
+
+.wrap{max-width:1200px;margin:0 auto;padding:0 3rem}
+section{padding:5.5rem 0;position:relative;z-index:2}
+.s-label{font-family:var(--mono);font-size:.66rem;color:var(--amber);letter-spacing:.28em;text-transform:uppercase;margin-bottom:1rem;display:flex;align-items:center;gap:1rem}
+.s-label::after{content:'';flex:1;height:1px;background:rgba(245,166,35,.2)}
+.s-title{font-family:var(--head);font-size:clamp(1.6rem,4vw,2.8rem);font-weight:700;color:#fff;margin-bottom:1.1rem;line-height:1.05;letter-spacing:.02em}
+.s-title .c{color:var(--cyan);text-shadow:var(--glow)}.s-title .a{color:var(--amber)}
+.s-desc{font-size:1rem;color:var(--dim);line-height:1.8;max-width:600px}
+.circuit-div{position:relative;height:52px;overflow:hidden;z-index:2;display:flex;align-items:center}
+.circuit-div svg{width:100%;height:100%}
+
+.stats-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--border);background:var(--border);gap:1px;position:relative;z-index:2}
+.stat{background:var(--bg2);padding:1.8rem 1.2rem;text-align:center;position:relative;overflow:hidden}
+.stat::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);animation:scanH 3s infinite linear}
+.stat-n{font-family:var(--head);font-size:1.7rem;font-weight:900;color:var(--cyan);display:block;text-shadow:var(--glow);margin-bottom:.3rem}
+.stat-l{font-family:var(--mono);font-size:.62rem;color:var(--dim);letter-spacing:.12em;text-transform:uppercase}
+
+.services-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:1px;background:var(--border);border:1px solid var(--border);margin-top:2.5rem}
+.svc{background:var(--bg2);padding:1.8rem;position:relative;overflow:hidden;transition:background .3s}
+.svc::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:var(--cyan);transform:scaleX(0);transition:transform .4s;transform-origin:left}
+.svc:hover{background:var(--bg3)}.svc:hover::before{transform:scaleX(1)}
+.svc-num{font-family:var(--mono);font-size:.6rem;color:var(--dim);letter-spacing:.2em;margin-bottom:.6rem;display:block}
+.svc-icon{width:38px;height:38px;margin-bottom:.7rem}
+.svc-name{font-family:var(--head);font-size:.85rem;font-weight:700;color:#fff;margin-bottom:.6rem;letter-spacing:.04em}
+.svc-desc{font-size:.9rem;color:var(--dim);line-height:1.75}
+.svc-desc b{color:var(--cyan);font-weight:400}
+.svc-tags{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.9rem}
+.svc-tag{font-family:var(--mono);font-size:.6rem;color:var(--cyan);border:1px solid rgba(0,229,255,.2);padding:.12rem .45rem}
+
+.exp-section{background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:5rem 0;position:relative;z-index:2;overflow:hidden}
+.exp-section::before{content:'EXPERIMENTAL';position:absolute;font-family:var(--head);font-size:14vw;font-weight:900;color:rgba(0,229,255,.022);top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;letter-spacing:.1em}
+.exp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4rem}
+.exp-card{border:1px solid var(--border);padding:1.4rem;position:relative;background:var(--bg);transition:border-color .3s}
+.exp-card:hover{border-color:rgba(0,229,255,.4)}
+.exp-card::after{content:'';position:absolute;bottom:0;right:0;width:16px;height:16px;border-bottom:2px solid var(--cyan);border-right:2px solid var(--cyan);opacity:.5}
+.exp-badge{font-family:var(--mono);font-size:.6rem;color:var(--amber);border:1px solid rgba(245,166,35,.3);padding:.18rem .45rem;display:inline-block;margin-bottom:.65rem;letter-spacing:.1em}
+.exp-title{font-family:var(--head);font-size:.85rem;font-weight:700;color:#fff;margin-bottom:.45rem}
+.exp-desc{font-size:.88rem;color:var(--dim);line-height:1.7}
+
+.about-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4rem;align-items:center}
+.about-list{list-style:none;margin-top:1.6rem;display:grid;gap:.7rem}
+.about-list li{font-size:.95rem;color:var(--text);padding-left:1.4rem;position:relative;line-height:1.6}
+.about-list li::before{content:'>';position:absolute;left:0;color:var(--amber);font-family:var(--mono)}
+.terminal{background:#020408;border:1px solid var(--border2);border-radius:4px;overflow:hidden;box-shadow:var(--glow)}
+.term-bar{background:var(--bg3);padding:.55rem 1rem;display:flex;align-items:center;gap:.5rem;border-bottom:1px solid var(--border)}
+.tdot{width:9px;height:9px;border-radius:50%}
+.tdot.r{background:#ff5f57}.tdot.y{background:#febc2e}.tdot.g{background:#28c840}
+.term-title{font-family:var(--mono);font-size:.62rem;color:var(--dim);margin-left:auto}
+.term-body{padding:1.2rem;font-family:var(--mono);font-size:.78rem;line-height:2;min-height:300px;overflow-x:auto;white-space:pre}
+.tp{color:var(--cyan)}.tc{color:#fff}.to{color:var(--dim)}.tg{color:#28c840}.ta{color:var(--amber)}
+.tcur{display:inline-block;width:7px;height:12px;background:var(--cyan);vertical-align:middle;animation:blink 1s infinite}
+
+.cta-wrap{padding:5.5rem 3rem;text-align:center;background:var(--bg2);border-top:1px solid var(--border);position:relative;z-index:2;overflow:hidden}
+.cta-wrap::before{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:550px;height:550px;border-radius:50%;background:radial-gradient(circle,rgba(0,229,255,.05),transparent 70%);pointer-events:none}
+.cta-title{font-family:var(--head);font-size:clamp(1.7rem,4vw,3.2rem);font-weight:900;color:#fff;margin-bottom:.65rem;position:relative}
+.cta-sub{font-family:var(--mono);font-size:.74rem;color:var(--dim);letter-spacing:.1em;margin-bottom:2rem;position:relative}
+.cta-wrap .hero-btns{opacity:1;animation:none;position:relative}
+
+footer{position:relative;z-index:2;padding:2.2rem 3rem;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem}
+.footer-logo{display:flex;align-items:center;gap:.55rem}
+.footer-logo svg{width:24px;height:24px;filter:drop-shadow(0 0 6px var(--cyan))}
+.footer-logo-t{font-family:var(--head);font-size:.66rem;font-weight:700;color:var(--cyan);letter-spacing:.15em}
+.footer-logo-t span{color:var(--amber)}
+.footer-links{display:flex;gap:1.8rem;list-style:none;flex-wrap:wrap}
+.footer-links a{font-family:var(--mono);font-size:.64rem;color:var(--dim);text-decoration:none;letter-spacing:.1em;transition:color .2s}
+.footer-links a:hover{color:var(--cyan)}
+.footer-copy{font-family:var(--mono);font-size:.6rem;color:var(--dim);letter-spacing:.08em}
+
+.rev{opacity:0;transform:translateY(22px);transition:opacity .7s,transform .7s}
+.rev.on{opacity:1;transform:translateY(0)}
+[data-lang="en"] .es{display:none}
+[data-lang="es"] .en{display:none}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes pulse{0%,100%{opacity:.3}50%{opacity:1}}
+@keyframes scanH{from{transform:translateX(-100%)}to{transform:translateX(400%)}}
+@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media(max-width:900px){nav{padding:.75rem 1.2rem}.nav-links,.nav-cta{display:none}.hero{padding:7rem 1.5rem 4rem}.hud-data{display:none}.wrap{padding:0 1.5rem}section{padding:4rem 0}.about-layout{grid-template-columns:minmax(0,1fr);gap:2rem}.stats-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.exp-grid{grid-template-columns:minmax(0,1fr)}footer{padding:2rem 1.5rem}.cta-wrap{padding:4rem 1.5rem}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.hero-badge,.hero-logo,.hero-title,.hero-sub,.hero-tagline,.hero-btns,.scroll-hint,.rev{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<!-- Logo: matraz con circuito. Reemplazable por el PNG original del logo. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 64 64">
+    <path d="M24 6h16M27 6v16L11 52a4 4 0 0 0 3.6 6h34.8a4 4 0 0 0 3.6-6L37 22V6" fill="none" stroke="#00e5ff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M17 42h30l5 10a4 4 0 0 1-3.6 6H14.6A4 4 0 0 1 11 52z" fill="rgba(0,229,255,.16)"/>
+    <ellipse cx="32" cy="46" rx="5" ry="6" fill="none" stroke="#f5a623" stroke-width="1.8"/>
+    <path d="M27 43h-5M27 49h-5M37 43h5M37 49h5M30 40l-2-3M34 40l2-3" stroke="#f5a623" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M20 32h7v-4M44 32h-7" fill="none" stroke="#00e5ff" stroke-width="1" opacity=".7"/>
+    <circle cx="20" cy="32" r="1.6" fill="#00e5ff"/><circle cx="44" cy="32" r="1.6" fill="#00e5ff"/>
+  </symbol>
+</svg>
+<div id="cur"></div>
+<div id="cur-r"></div>
+
+<!-- Fondo PCB -->
+<div class="pcb-bg">
+<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+<g stroke="#00e5ff" fill="none">
+<line x1="0" y1="80" x2="380" y2="80" stroke-width=".6"/><line x1="0" y1="115" x2="260" y2="115" stroke-width=".3"/>
+<line x1="480" y1="60" x2="880" y2="60" stroke-width=".7"/><line x1="980" y1="80" x2="1440" y2="80" stroke-width=".5"/>
+<line x1="1080" y1="120" x2="1440" y2="120" stroke-width=".3"/>
+<line x1="0" y1="750" x2="320" y2="750" stroke-width=".7"/><line x1="380" y1="780" x2="780" y2="780" stroke-width=".4"/>
+<line x1="880" y1="760" x2="1440" y2="760" stroke-width=".5"/><line x1="1180" y1="820" x2="1440" y2="820" stroke-width=".4"/>
+<line x1="100" y1="0" x2="100" y2="190" stroke-width=".5"/><line x1="190" y1="0" x2="190" y2="140" stroke-width=".3"/>
+<line x1="1280" y1="0" x2="1280" y2="170" stroke-width=".6"/><line x1="1370" y1="0" x2="1370" y2="130" stroke-width=".3"/>
+<line x1="80" y1="710" x2="80" y2="900" stroke-width=".4"/><line x1="155" y1="755" x2="155" y2="900" stroke-width=".5"/>
+<line x1="1330" y1="730" x2="1330" y2="900" stroke-width=".5"/>
+<polyline points="0,310 55,310 55,355 115,355" stroke-width=".4"/>
+<polyline points="0,410 38,410 38,430 98,430 98,385 175,385" stroke-width=".3"/>
+<polyline points="1440,310 1382,310 1382,345 1322,345" stroke-width=".4"/>
+<polyline points="1440,455 1402,455 1402,425 1342,425 1342,465 1282,465" stroke-width=".3"/>
+<circle cx="100" cy="80" r="3" fill="#00e5ff"/><circle cx="190" cy="115" r="2" fill="#00e5ff"/>
+<circle cx="1280" cy="80" r="3" fill="#00e5ff"/><circle cx="1370" cy="120" r="2" fill="#00e5ff"/>
+<circle cx="100" cy="750" r="3" fill="#00e5ff"/><circle cx="155" cy="780" r="2" fill="#00e5ff"/>
+<circle cx="1280" cy="760" r="3" fill="#00e5ff"/><circle cx="1330" cy="820" r="2" fill="#00e5ff"/>
+<rect x="360" y="50" width="120" height="28" rx="2" stroke-width=".6"/>
+<line x1="370" y1="50" x2="370" y2="40" stroke-width=".4"/><line x1="390" y1="50" x2="390" y2="40" stroke-width=".4"/>
+<line x1="410" y1="50" x2="410" y2="40" stroke-width=".4"/><line x1="430" y1="50" x2="430" y2="40" stroke-width=".4"/>
+<line x1="370" y1="78" x2="370" y2="88" stroke-width=".4"/><line x1="390" y1="78" x2="390" y2="88" stroke-width=".4"/>
+<rect x="20" y="20" width="58" height="36" rx="2" stroke-width=".4"/>
+<text x="49" y="42" font-family="Share Tech Mono" font-size="7" fill="#00e5ff" text-anchor="middle">LAYER_01</text>
+<rect x="1362" y="20" width="58" height="36" rx="2" stroke-width=".4"/>
+<text x="1391" y="42" font-family="Share Tech Mono" font-size="7" fill="#00e5ff" text-anchor="middle">NODE_02</text>
+</g>
+<g stroke="#f5a623" fill="none" opacity=".55">
+<polyline points="0,500 28,500 28,522 78,522 78,492 138,492" stroke-width=".4"/>
+<polyline points="1440,500 1412,500 1412,522 1362,522 1362,492 1302,492" stroke-width=".4"/>
+<circle cx="138" cy="492" r="2.5" fill="#f5a623"/><circle cx="1302" cy="492" r="2.5" fill="#f5a623"/>
+</g>
+</svg>
+</div>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo" aria-label="Bytecode Labs">
+    <svg><use href="#logo"/></svg>
+    <div class="nav-logo-text">BYTECODE<br><span>LABS</span></div>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#services"><span class="en">SERVICES</span><span class="es">SERVICIOS</span></a></li>
+    <li><a href="#research"><span class="en">RESEARCH</span><span class="es">INVESTIGACIÓN</span></a></li>
+    <li><a href="#about"><span class="en">ABOUT</span><span class="es">NOSOTROS</span></a></li>
+    <li><a href="#contact"><span class="en">CONTACT</span><span class="es">CONTACTO</span></a></li>
+  </ul>
+  <div class="nav-right">
+    <div class="lang-switch" role="group" aria-label="Idioma / Language">
+      <button class="lang-btn" data-l="en" type="button">EN</button>
+      <button class="lang-btn" data-l="es" type="button">ES</button>
+    </div>
+    <a href="#contact" class="nav-cta">
+      <span class="en">[ INIT_CONTACT ]</span><span class="es">[ CONTACTAR ]</span>
+    </a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="hud-tl"></div><div class="hud-tr"></div>
+  <div class="hud-bl"></div><div class="hud-br"></div>
+  <div class="hud-data left">SYS_STATUS: ONLINE<br>LAB_MODE: OFFENSIVE<br>THREAT_LVL: CRITICAL<br>PAYLOAD: LOADED<br>BEACON: ACTIVE<br>C2_LINK: ESTABLISHED<br>EVASION: ENABLED<br>STACK: x86_64/WIN32</div>
+  <div class="hud-data right">LOCATION: LIMA_PE<br>LAYER: RING_0<br>PROCESS: INJECTED<br>HEAP: VOLATILE<br>AV_STATUS: BYPASSED<br>EDR: BLINDED<br>OPCODE: 0x90_NOP<br>XOR_KEY: 0xDEADBEEF</div>
+  <div class="hero-badge">
+    <span class="en">&gt;&gt; EXPERIMENTAL OFFENSIVE RESEARCH LAB — LIMA, PERÚ</span>
+    <span class="es">&gt;&gt; LABORATORIO EXPERIMENTAL DE INVESTIGACIÓN — LIMA, PERÚ</span>
+  </div>
+  <svg class="hero-logo" viewBox="0 0 64 64" role="img" aria-label="Bytecode Labs"><use href="#logo"/></svg>
+  <h1 class="hero-title">BYTECODE<br><span class="c">LABS</span></h1>
+  <p class="hero-sub">// LOW_LEVEL · OFFENSIVE · EXPERIMENTAL · RESEARCH</p>
+  <p class="hero-tagline">
+    <span class="en">Where <strong>code</strong> becomes a weapon.<br><small>Built byte by byte. Tested in the lab.</small></span>
+    <span class="es">Donde el <strong>código</strong> se convierte en arma.<br><small>Construido byte a byte. Probado en el laboratorio.</small></span>
+  </p>
+  <div class="hero-btns">
+    <a href="#services" class="btn-p"><span class="en">[ EXPLORE_LABS ]</span><span class="es">[ EXPLORAR ]</span></a>
+    <a href="#contact" class="btn-s"><span class="en">[ CONTACT_US ]</span><span class="es">[ CONTACTAR ]</span></a>
+  </div>
+  <div class="scroll-hint">
+    <span class="en">SCROLL_DOWN</span><span class="es">DESPLAZAR</span>
+    <div class="scroll-bar"></div>
+  </div>
+</header>
+
+<div class="circuit-div">
+<svg viewBox="0 0 1440 52" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+<g stroke="#00e5ff" fill="none" opacity=".28">
+<line x1="0" y1="26" x2="180" y2="26"/><circle cx="180" cy="26" r="3" fill="#00e5ff"/>
+<line x1="180" y1="26" x2="200" y2="6"/><line x1="200" y1="6" x2="420" y2="6"/>
+<circle cx="420" cy="6" r="3" fill="#00e5ff"/><line x1="420" y1="6" x2="440" y2="26"/>
+<line x1="440" y1="26" x2="620" y2="26"/><line x1="620" y1="26" x2="640" y2="46"/>
+<line x1="640" y1="46" x2="800" y2="46"/><circle cx="800" cy="46" r="3" fill="#f5a623" stroke="#f5a623"/>
+<line x1="800" y1="46" x2="820" y2="26"/><line x1="820" y1="26" x2="1000" y2="26"/>
+<line x1="1000" y1="26" x2="1020" y2="6"/><line x1="1020" y1="6" x2="1240" y2="6"/>
+<circle cx="1240" cy="6" r="3" fill="#00e5ff"/><line x1="1240" y1="6" x2="1260" y2="26"/>
+<line x1="1260" y1="26" x2="1440" y2="26"/>
+</g></svg>
+</div>
+
+<!-- STATS -->
+<div class="wrap" style="position:relative;z-index:2">
+  <div class="stats-strip rev">
+    <div class="stat"><span class="stat-n">05</span><span class="stat-l en">Service Lines</span><span class="stat-l es">Líneas de servicio</span></div>
+    <div class="stat"><span class="stat-n">0xDEAD</span><span class="stat-l en">Processes Ended</span><span class="stat-l es">Procesos terminados</span></div>
+    <div class="stat"><span class="stat-n">∞</span><span class="stat-l en">Bytes Engineered</span><span class="stat-l es">Bytes construidos</span></div>
+    <div class="stat"><span class="stat-n">RING0</span><span class="stat-l en">Access Level</span><span class="stat-l es">Nivel de acceso</span></div>
+  </div>
+</div>
+
+<!-- SERVICIOS -->
+<section id="services" class="wrap">
+  <p class="s-label rev">01 // <span class="en">SERVICES</span><span class="es">SERVICIOS</span></p>
+  <h2 class="s-title rev">
+    <span class="en">What we <span class="c">synthesize</span><br>in the lab.</span>
+    <span class="es">Lo que <span class="c">sintetizamos</span><br>en el laboratorio.</span>
+  </h2>
+  <p class="s-desc rev en">Five specialized lines of offensive engineering — from research to training, from red team to custom tool development.</p>
+  <p class="s-desc rev es">Cinco líneas especializadas de ingeniería ofensiva — desde investigación hasta formación, desde red team hasta desarrollo de herramientas.</p>
+  <div class="services-grid rev">
+    <div class="svc">
+      <span class="svc-num">// 01</span>
+      <svg class="svc-icon" viewBox="0 0 40 40"><rect x="2" y="2" width="36" height="36" rx="2" stroke="#00e5ff" stroke-width=".8" fill="none"/><line x1="2" y1="20" x2="38" y2="20" stroke="#00e5ff" stroke-width=".4" opacity=".3"/><line x1="20" y1="2" x2="20" y2="38" stroke="#00e5ff" stroke-width=".4" opacity=".3"/><circle cx="20" cy="20" r="6" stroke="#00e5ff" stroke-width="1" fill="none"/><circle cx="20" cy="20" r="2" fill="#00e5ff"/><line x1="8" y1="8" x2="14" y2="14" stroke="#f5a623" stroke-width=".8"/><line x1="32" y1="8" x2="26" y2="14" stroke="#f5a623" stroke-width=".8"/><line x1="8" y1="32" x2="14" y2="26" stroke="#f5a623" stroke-width=".8"/><line x1="32" y1="32" x2="26" y2="26" stroke="#f5a623" stroke-width=".8"/></svg>
+      <p class="svc-name">BYTECODE LABS / OFFENSIVE</p>
+      <p class="svc-desc en">Red team operations, custom implant development, C2 frameworks, and adversary simulation. We engineer what defenders fear.</p>
+      <p class="svc-desc es">Operaciones de red team, desarrollo de implants personalizados, frameworks C2 y simulación de adversarios. Construimos lo que los defensores temen.</p>
+      <div class="svc-tags"><span class="svc-tag">Red Team</span><span class="svc-tag">C2 Dev</span><span class="svc-tag">Implants</span><span class="svc-tag">APT Sim</span></div>
+    </div>
+    <div class="svc">
+      <span class="svc-num">// 02</span>
+      <svg class="svc-icon" viewBox="0 0 40 40"><path d="M8 32 L13 18 L13 6 L27 6 L27 18 L32 32 Z" stroke="#00e5ff" stroke-width=".8" fill="none"/><line x1="9" y1="25" x2="31" y2="25" stroke="#00e5ff" stroke-width=".5" opacity=".4"/><circle cx="20" cy="18" r="5" stroke="#f5a623" stroke-width="1" fill="none"/><line x1="17" y1="15" x2="23" y2="21" stroke="#f5a623" stroke-width=".8"/><line x1="23" y1="15" x2="17" y2="21" stroke="#f5a623" stroke-width=".8"/></svg>
+      <p class="svc-name">BYTECODE LABS / RESEARCH</p>
+      <p class="svc-desc en">Vulnerability research, exploit development, and Windows Internals analysis at the binary level.</p>
+      <p class="svc-desc es">Investigación de vulnerabilidades, desarrollo de exploits y análisis de Windows Internals a nivel binario.</p>
+      <div class="svc-tags"><span class="svc-tag">Vuln Research</span><span class="svc-tag">Exploit Dev</span><span class="svc-tag">Win Internals</span><span class="svc-tag">RE</span></div>
+    </div>
+    <div class="svc">
+      <span class="svc-num">// 03</span>
+      <svg class="svc-icon" viewBox="0 0 40 40"><rect x="4" y="16" width="32" height="18" rx="2" stroke="#00e5ff" stroke-width=".8" fill="none"/><line x1="4" y1="22" x2="36" y2="22" stroke="#00e5ff" stroke-width=".4" opacity=".4"/><line x1="10" y1="27" x2="30" y2="27" stroke="#f5a623" stroke-width=".8"/><line x1="10" y1="30" x2="22" y2="30" stroke="#f5a623" stroke-width=".5"/><line x1="14" y1="16" x2="14" y2="10" stroke="#00e5ff" stroke-width=".5"/><line x1="20" y1="16" x2="20" y2="8" stroke="#00e5ff" stroke-width=".5"/><line x1="26" y1="16" x2="26" y2="10" stroke="#00e5ff" stroke-width=".5"/><circle cx="20" cy="8" r="2" fill="#f5a623"/></svg>
+      <p class="svc-name">BYTECODE LABS / ACADEMY</p>
+      <p class="svc-desc en">Training in offensive tooling and low-level systems. Flagship: <b>Offensive Development Program: AI-Driven</b> — 24 weeks, 6 modules, with AI as a force multiplier across the offensive development workflow.</p>
+      <p class="svc-desc es">Formación en elaboración de herramientas ofensivas y sistemas de bajo nivel. Programa principal: <b>Offensive Development Program: AI-Driven</b> — 24 semanas, 6 módulos, con la IA como multiplicador en todo el ciclo de desarrollo ofensivo.</p>
+      <div class="svc-tags"><span class="svc-tag">Offensive Tooling</span><span class="svc-tag">Win Internals</span><span class="svc-tag">Assembly</span><span class="svc-tag">AI-Driven</span></div>
+    </div>
+    <div class="svc">
+      <span class="svc-num">// 04</span>
+      <svg class="svc-icon" viewBox="0 0 40 40"><circle cx="20" cy="20" r="14" stroke="#00e5ff" stroke-width=".7" fill="none" stroke-dasharray="4,3"/><circle cx="20" cy="20" r="7" stroke="#00e5ff" stroke-width=".8" fill="none"/><circle cx="20" cy="20" r="2" fill="#f5a623"/><line x1="20" y1="6" x2="20" y2="13" stroke="#f5a623" stroke-width=".8"/><line x1="20" y1="27" x2="20" y2="34" stroke="#f5a623" stroke-width=".8"/><line x1="6" y1="20" x2="13" y2="20" stroke="#f5a623" stroke-width=".8"/><line x1="27" y1="20" x2="34" y2="20" stroke="#f5a623" stroke-width=".8"/></svg>
+      <p class="svc-name">BYTECODE LABS / CONSULTING</p>
+      <p class="svc-desc en">Security consulting for SMEs and government. Penetration testing, audits, and strategic advisory with real offensive expertise.</p>
+      <p class="svc-desc es">Consultoría de seguridad para PYMEs y gobierno. Pentesting, auditorías y asesoría estratégica con experiencia ofensiva real.</p>
+      <div class="svc-tags"><span class="svc-tag">Pentesting</span><span class="svc-tag">Audits</span><span class="svc-tag">SME</span><span class="svc-tag">GOV</span></div>
+    </div>
+    <div class="svc">
+      <span class="svc-num">// 05</span>
+      <svg class="svc-icon" viewBox="0 0 40 40"><rect x="3" y="16" width="34" height="14" rx="2" stroke="#00e5ff" stroke-width=".8" fill="none"/><line x1="8" y1="16" x2="8" y2="10" stroke="#00e5ff" stroke-width=".5"/><line x1="14" y1="16" x2="14" y2="8" stroke="#f5a623" stroke-width=".8"/><line x1="20" y1="16" x2="20" y2="11" stroke="#00e5ff" stroke-width=".5"/><line x1="26" y1="16" x2="26" y2="9" stroke="#f5a623" stroke-width=".8"/><line x1="32" y1="16" x2="32" y2="12" stroke="#00e5ff" stroke-width=".5"/><line x1="8" y1="30" x2="8" y2="36" stroke="#00e5ff" stroke-width=".5"/><line x1="20" y1="30" x2="20" y2="36" stroke="#00e5ff" stroke-width=".5"/><circle cx="14" cy="8" r="2" fill="#f5a623"/><circle cx="26" cy="9" r="2" fill="#f5a623"/><line x1="8" y1="23" x2="32" y2="23" stroke="#00e5ff" stroke-width=".4" opacity=".4"/></svg>
+      <p class="svc-name">BYTECODE LABS / DEV</p>
+      <p class="svc-desc en">Custom security tooling and proprietary frameworks built from the ground up for your exact threat model.</p>
+      <p class="svc-desc es">Herramientas de seguridad personalizadas y frameworks propios construidos desde cero para tu modelo de amenaza exacto.</p>
+      <div class="svc-tags"><span class="svc-tag">Custom Tools</span><span class="svc-tag">Frameworks</span><span class="svc-tag">Low Level</span><span class="svc-tag">ASM</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="circuit-div" style="transform:scaleX(-1)">
+<svg viewBox="0 0 1440 52" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+<g stroke="#f5a623" fill="none" opacity=".22">
+<line x1="0" y1="26" x2="200" y2="26"/><circle cx="200" cy="26" r="3" fill="#f5a623"/>
+<line x1="200" y1="26" x2="220" y2="46"/><line x1="220" y1="46" x2="480" y2="46"/>
+<line x1="480" y1="46" x2="500" y2="26"/><line x1="500" y1="26" x2="700" y2="26"/>
+<line x1="700" y1="26" x2="720" y2="6"/><line x1="720" y1="6" x2="940" y2="6"/>
+<circle cx="940" cy="6" r="3" fill="#00e5ff" stroke="#00e5ff"/>
+<line x1="940" y1="6" x2="960" y2="26"/><line x1="960" y1="26" x2="1440" y2="26"/>
+</g></svg>
+</div>
+
+<!-- INVESTIGACIÓN -->
+<div class="exp-section" id="research">
+  <div class="wrap">
+    <p class="s-label rev">02 // <span class="en">EXPERIMENTAL RESEARCH</span><span class="es">INVESTIGACIÓN EXPERIMENTAL</span></p>
+    <h2 class="s-title rev">
+      <span class="en">Inside the <span class="a">lab.</span></span>
+      <span class="es">Dentro del <span class="a">laboratorio.</span></span>
+    </h2>
+    <p class="s-desc rev en" style="margin-bottom:2.5rem">Our research is experimental by nature — testing at the boundary of what's detectable, what's exploitable, and what's possible at the circuit level.</p>
+    <p class="s-desc rev es" style="margin-bottom:2.5rem">Nuestra investigación es experimental por naturaleza — probando en el límite de lo detectable, lo explotable y lo posible a nivel de circuito.</p>
+    <div class="exp-grid rev">
+      <div class="exp-card">
+        <span class="exp-badge">// EXPERIMENT_01</span>
+        <h3 class="exp-title"><span class="en">Malware Synthesis</span><span class="es">Síntesis de Malware</span></h3>
+        <p class="exp-desc en">Building offensive tooling in controlled lab environments to understand how modern defenses see — and miss — real techniques.</p>
+        <p class="exp-desc es">Construcción de herramientas ofensivas en laboratorios controlados para entender cómo las defensas modernas ven — y no ven — técnicas reales.</p>
+      </div>
+      <div class="exp-card">
+        <span class="exp-badge">// EXPERIMENT_02</span>
+        <h3 class="exp-title"><span class="en">Exploit Chemistry</span><span class="es">Química de Exploits</span></h3>
+        <p class="exp-desc en">Mixing memory corruption primitives, Windows internals and logic flaws into reliable chains — documented step by step.</p>
+        <p class="exp-desc es">Combinamos primitivas de corrupción de memoria, Windows internals y fallas lógicas en cadenas confiables — documentadas paso a paso.</p>
+      </div>
+      <div class="exp-card">
+        <span class="exp-badge">// EXPERIMENT_03</span>
+        <h3 class="exp-title"><span class="en">Bytecode Alchemy</span><span class="es">Alquimia de Bytecode</span></h3>
+        <p class="exp-desc en">Reverse engineering, intermediate languages and AI-assisted analysis: turning raw bytes into understanding.</p>
+        <p class="exp-desc es">Ingeniería inversa, lenguajes intermedios y análisis asistido por IA: convertir bytes crudos en entendimiento.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- NOSOTROS -->
+<section id="about" class="wrap">
+  <div class="about-layout">
+    <div>
+      <p class="s-label rev">03 // <span class="en">ABOUT</span><span class="es">NOSOTROS</span></p>
+      <h2 class="s-title rev">
+        <span class="en">Built <span class="c">byte</span> by <span class="a">byte.</span></span>
+        <span class="es">Construido <span class="c">byte</span> a <span class="a">byte.</span></span>
+      </h2>
+      <p class="s-desc rev en">Bytecode Labs is an offensive security lab based in Lima, Peru. We research, build and teach — walking alongside security professionals who want to go one layer deeper.</p>
+      <p class="s-desc rev es">Bytecode Labs es un laboratorio de seguridad ofensiva con base en Lima, Perú. Investigamos, construimos y enseñamos — acompañando a profesionales de seguridad que quieren bajar una capa más.</p>
+      <ul class="about-list rev">
+        <li><span class="en">Pentesters, SOC analysts and blue teamers who want to build their own tooling.</span><span class="es">Pentesters, analistas SOC y blue teamers que quieren construir sus propias herramientas.</span></li>
+        <li><span class="en">SMEs and public entities that need real offensive expertise.</span><span class="es">PYMEs y entidades públicas que necesitan experiencia ofensiva real.</span></li>
+        <li><span class="en">Content and community through Heisenhack Holmes.</span><span class="es">Contenido y comunidad a través de Heisenhack Holmes.</span></li>
+      </ul>
+    </div>
+    <div class="terminal rev">
+      <div class="term-bar"><span class="tdot r"></span><span class="tdot y"></span><span class="tdot g"></span><span class="term-title">root@bytecode-labs:~</span></div>
+      <div class="term-body" id="term"></div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACTO -->
+<div class="cta-wrap" id="contact">
+  <h2 class="cta-title"><span class="en">Ready to go <span style="color:var(--cyan)">deeper</span>?</span><span class="es">¿Listo para ir más <span style="color:var(--cyan)">profundo</span>?</span></h2>
+  <p class="cta-sub"><span class="en">// WRITE TO US ON INSTAGRAM</span><span class="es">// ESCRÍBENOS POR INSTAGRAM</span></p>
+  <div class="hero-btns">
+    <a href="https://www.instagram.com/malware.heisenhack/" class="btn-p" rel="noopener">@malware.heisenhack</a>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-logo">
+    <svg><use href="#logo"/></svg>
+    <span class="footer-logo-t">BYTECODE <span>LABS</span></span>
+  </div>
+  <ul class="footer-links">
+    <li><a href="#services"><span class="en">Services</span><span class="es">Servicios</span></a></li>
+    <li><a href="#research"><span class="en">Research</span><span class="es">Investigación</span></a></li>
+    <li><a href="#about"><span class="en">About</span><span class="es">Nosotros</span></a></li>
+    <li><a href="https://www.instagram.com/malware.heisenhack/" rel="noopener">Instagram</a></li>
+  </ul>
+  <p class="footer-copy">© <span id="yr">2026</span> Bytecode Labs · Lima, Perú</p>
+</footer>
+
+<script>
+{
+  const root = document.documentElement;
+  const btns = document.querySelectorAll('.lang-btn');
+  function setLang(l){
+    root.dataset.lang = l;
+    root.lang = l;
+    btns.forEach(b => b.classList.toggle('active', b.dataset.l === l));
+    try { localStorage.setItem('bl-lang', l); } catch(e) {}
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('bl-lang'); } catch(e) {}
+  setLang(saved || ((navigator.language || 'es').toLowerCase().startsWith('es') ? 'es' : 'en'));
+  btns.forEach(b => b.addEventListener('click', () => setLang(b.dataset.l)));
+
+  document.getElementById('yr').textContent = new Date().getFullYear();
+
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), {threshold: .12});
+  document.querySelectorAll('.rev').forEach(el => io.observe(el));
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (matchMedia('(pointer: fine)').matches && !reduce) {
+    document.body.classList.add('cur-on');
+    const c = document.getElementById('cur'), r = document.getElementById('cur-r');
+    let x = -40, y = -40, rx = -40, ry = -40;
+    addEventListener('mousemove', e => { x = e.clientX; y = e.clientY; c.style.left = x + 'px'; c.style.top = y + 'px'; });
+    (function loop(){ rx += (x - rx) * .18; ry += (y - ry) * .18; r.style.left = rx + 'px'; r.style.top = ry + 'px'; requestAnimationFrame(loop); })();
+    document.querySelectorAll('a,button').forEach(el => {
+      el.addEventListener('mouseenter', () => r.classList.add('big'));
+      el.addEventListener('mouseleave', () => r.classList.remove('big'));
+    });
+  }
+
+  const lines = [
+    ['<span class="tp">$</span> <span class="tc">whoami</span>', 'bytecode_labs'],
+    ['<span class="tp">$</span> <span class="tc">cat mission.txt</span>', '<span class="to">research · build · teach</span>'],
+    ['<span class="tp">$</span> <span class="tc">./lab --status</span>', '<span class="tg">[+] offensive: ready</span>\n<span class="tg">[+] research: running</span>\n<span class="tg">[+] academy: ODP AI-Driven</span>'],
+    ['<span class="tp">$</span> <span class="tc">echo $LOCATION</span>', '<span class="ta">LIMA_PE</span>']
+  ];
+  const term = document.getElementById('term');
+  const full = lines.map(([a, b]) => a + '\n' + b).join('\n') + '\n<span class="tp">$</span> <span class="tcur"></span>';
+  if (reduce) { term.innerHTML = full; }
+  else {
+    let i = 0, html = '';
+    const tio = new IntersectionObserver(es => {
+      if (!es[0].isIntersecting) return;
+      tio.disconnect();
+      (function step(){
+        if (i >= lines.length) { term.innerHTML = html + '<span class="tp">$</span> <span class="tcur"></span>'; return; }
+        html += lines[i][0] + '\n' + lines[i][1] + '\n';
+        term.innerHTML = html + '<span class="tcur"></span>';
+        i++; setTimeout(step, 650);
+      })();
+    }, {threshold: .3});
+    tio.observe(term);
+  }
+}
+</script>
+</body>
+</html>
